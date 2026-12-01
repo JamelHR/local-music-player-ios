@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import SwiftUI
+import MediaPlayer
 
 enum RepeatMode: String, CaseIterable {
     case off, all, one
@@ -53,6 +54,63 @@ final class PlayerManager: ObservableObject {
     private func configureAudioSession() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [])
         try? AVAudioSession.sharedInstance().setActive(true)
+        setupRemoteCommands()
+    }
+
+    // MARK: - 灵动岛 / 控制中心 / 锁屏 媒体信息
+
+    private func setupRemoteCommands() {
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in
+                guard let self, !self.isPlaying else { return }
+                self.toggle()
+            }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isPlaying else { return }
+                self.pause()
+            }
+            return .success
+        }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.next() }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.previous() }
+            return .success
+        }
+    }
+
+    /// 仅更新播放速率与进度，避免每次都重建封面。
+    private func refreshPlaybackRateAndTime() {
+        guard var info = MPNowPlayingInfoCenter.default().nowPlayingInfo else { return }
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = progress
+        info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    /// 把当前歌曲信息推送到系统媒体中心，灵动岛/控制中心/锁屏即可显示播放信息。
+    private func updateNowPlayingInfo() {
+        guard let song = currentSong else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            return
+        }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: song.title,
+            MPMediaItemPropertyArtist: song.artist,
+            MPMediaItemPropertyAlbumTitle: song.album,
+            MPMediaItemPropertyPlaybackDuration: max(duration, song.duration),
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: progress,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+        ]
+        if let data = song.artworkData, let image = UIImage(data: data) {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
     private func setupObservers() {
@@ -65,6 +123,7 @@ final class PlayerManager: ObservableObject {
             if let d = self.player.currentItem?.duration.seconds, d.isFinite, d > 0 {
                 self.duration = d
             }
+            self.refreshPlaybackRateAndTime()
         }
 
         endObserver = NotificationCenter.default.addObserver(
@@ -111,11 +170,13 @@ final class PlayerManager: ObservableObject {
             player.play()
             isPlaying = true
         }
+        updateNowPlayingInfo()
     }
 
     func pause() {
         player.pause()
         isPlaying = false
+        updateNowPlayingInfo()
     }
 
     func next() { move(to: currentIndex + 1, wrap: true) }
@@ -132,6 +193,7 @@ final class PlayerManager: ObservableObject {
         let target = max(0, min(seconds, duration))
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
         progress = target
+        refreshPlaybackRateAndTime()
     }
 
     func setShuffle(_ on: Bool) {
@@ -156,6 +218,7 @@ final class PlayerManager: ObservableObject {
         load(item: song)
         player.play()
         isPlaying = true
+        updateNowPlayingInfo()
     }
 
     private func load(item song: Song) {
@@ -163,6 +226,7 @@ final class PlayerManager: ObservableObject {
         player.replaceCurrentItem(with: item)
         progress = 0
         duration = song.duration > 0 ? song.duration : 0
+        updateNowPlayingInfo()
     }
 
     private func move(to index: Int, wrap: Bool) {
@@ -191,6 +255,7 @@ final class PlayerManager: ObservableObject {
                 player.pause()
                 isPlaying = false
                 progress = duration
+                updateNowPlayingInfo()
             }
         }
     }
