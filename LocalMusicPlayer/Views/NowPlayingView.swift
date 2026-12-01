@@ -115,8 +115,16 @@ struct NowPlayingView: View {
                         .clipShape(Circle())
                 }
                 Menu {
-                    Button { dismiss() } label { Label("前往艺人", systemImage: "mic.fill") }
-                    Button { dismiss() } label { Label("前往专辑", systemImage: "square.stack") }
+                    Button {
+                        dismiss()
+                    } label: {
+                        Label("前往艺人", systemImage: "mic.fill")
+                    }
+                    Button {
+                        dismiss()
+                    } label: {
+                        Label("前往专辑", systemImage: "square.stack")
+                    }
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 17, weight: .bold))
