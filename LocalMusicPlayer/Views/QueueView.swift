@@ -19,7 +19,7 @@ struct QueueView: View {
                     Button { player.cycleRepeat() } label: {
                         Image(systemName: player.repeatMode.icon)
                             .font(.title3)
-                            .foregroundStyle(player.repeatMode == .off ? .secondary : .red)
+                            .foregroundStyle(player.repeatMode == .off ? Color.secondary : Color.red)
                             .frame(width: 38, height: 34)
                             .background(Color(.systemGray5))
                             .clipShape(RoundedRectangle(cornerRadius: 9))
