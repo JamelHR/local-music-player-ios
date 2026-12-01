@@ -7,7 +7,7 @@ struct LibraryView: View {
     @Binding var showImport: Bool
 
     private let categories: [LibraryCategory] = [
-        .playlists, .artists, .albums, .songs, .compilations, .downloaded
+        .playlists, .artists, .albums, .songs, .compilations
     ]
 
     var body: some View {
@@ -82,13 +82,6 @@ struct LibraryView: View {
         .navigationTitle("资料库")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    showImport = true
-                } label: {
-                    Image(systemName: "square.and.arrow.down")
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button { player.setShuffle(!player.shuffle) } label: {
