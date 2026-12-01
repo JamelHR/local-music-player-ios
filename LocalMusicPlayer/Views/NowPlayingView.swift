@@ -40,11 +40,6 @@ struct NowPlayingView: View {
             Color.black.opacity(0.12).ignoresSafeArea()
 
             VStack(spacing: 0) {
-                Capsule()
-                    .fill(Color.white.opacity(0.55))
-                    .frame(width: 42, height: 5)
-                    .padding(.top, 8)
-
                 header
 
                 if lyricsMode {
@@ -96,6 +91,12 @@ struct NowPlayingView: View {
 
     private var header: some View {
         HStack(spacing: 11) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+            }
             ArtworkView(data: song?.artworkData, size: 50, cornerRadius: 6)
             VStack(alignment: .leading, spacing: 2) {
                 Text(song?.title ?? "未播放")
@@ -189,7 +190,8 @@ struct NowPlayingView: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.vertical, 8)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .shadow(radius: 20)
             } else {
