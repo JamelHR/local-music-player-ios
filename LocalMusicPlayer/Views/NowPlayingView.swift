@@ -7,6 +7,7 @@ struct NowPlayingView: View {
 
     @State private var showQueue = false
     @State private var lyricsMode = false
+    @State private var appeared = false
 
     // 控制区暖色配色
     private let trackColor = Color(red: 0.53, green: 0.33, blue: 0.26)
@@ -35,36 +36,47 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
-        ZStack {
-            backgroundLayer
-            Color.black.opacity(0.08)
+        GeometryReader { geo in
+            ZStack {
+                backgroundLayer
+                Color.black.opacity(0.08)
 
-            GeometryReader { geo in
                 VStack(spacing: 0) {
-                    dragHandle
-
-                    Group {
-                        if lyricsMode {
-                            lyricsArea
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        } else {
-                            VStack(spacing: 0) {
-                                coverArea(side: coverSide(in: geo.size))
-                                    .padding(.top, 70)
-                                Spacer(minLength: 0)
-                            }
+                    if lyricsMode {
+                        lyricsHeader
+                            .transition(.opacity)
+                        lyricsView
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
+                            .transition(.opacity)
+                    } else {
+                        dragHandle
+                        coverView(side: coverSide(in: geo.size))
+                            .padding(.top, coverTopPadding(in: geo.size))
+                            .transition(
+                                .asymmetric(
+                                    insertion: .scale(scale: 0.92).combined(with: .opacity),
+                                    removal: .scale(scale: 0.90).combined(with: .opacity)
+                                )
+                            )
+                        Spacer(minLength: 12)
                     }
 
-                    controlsArea
+                    bottomPanel(showTitle: !lyricsMode)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 26)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 6)
             }
         }
         .sheet(isPresented: $showQueue) {
             QueueView()
+        }
+        .onAppear {
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) {
+                appeared = true
+            }
         }
     }
 
@@ -92,28 +104,79 @@ struct NowPlayingView: View {
             )
         }
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.6), value: song?.id)
+        .animation(.easeInOut(duration: 0.55), value: song?.id)
     }
+
+    // MARK: - 顶部
 
     private var dragHandle: some View {
         Button { dismiss() } label: {
             Capsule()
                 .fill(Color.white.opacity(0.62))
                 .frame(width: 38, height: 5)
-                .frame(height: 16)
+                .frame(height: 22)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private var lyricsHeader: some View {
+        HStack(spacing: 10) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 30, height: 34)
+            }
+
+            ArtworkView(data: song?.artworkData, size: 38, cornerRadius: 5)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(song?.title ?? "未播放")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(song?.artist ?? "")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.62))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let song {
+                Button { library.toggleFavorite(song) } label: {
+                    Image(systemName: library.isFavorite(song) ? "star.fill" : "star")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Color.white.opacity(0.18))
+                        .clipShape(Circle())
+                }
+                Button { showQueue = true } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Color.white.opacity(0.18))
+                        .clipShape(Circle())
+                }
+            }
+        }
+        .frame(height: 50)
         .padding(.top, 2)
     }
+
+    // MARK: - 封面
 
     private func coverSide(in size: CGSize) -> CGFloat {
         min(min(size.width * 0.65, size.height * 0.34), 280)
     }
 
-    // MARK: - 封面（严格正方形，按屏宽自适应，绝不拉伸变形）
+    private func coverTopPadding(in size: CGSize) -> CGFloat {
+        max(34, min(64, size.height * 0.09))
+    }
 
-    private func coverArea(side: CGFloat) -> some View {
+    private func coverView(side: CGFloat) -> some View {
         Group {
             if let image = backgroundImage {
                 Image(uiImage: image)
@@ -129,11 +192,15 @@ struct NowPlayingView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .center)
+        .scaleEffect(appeared ? 1 : 0.94)
+        .opacity(appeared ? 1 : 0)
+        .contentShape(Rectangle())
+        .onTapGesture { toggleLyrics() }
     }
 
-    // MARK: - 歌词模式
+    // MARK: - 歌词
 
-    private var lyricsArea: some View {
+    private var lyricsView: some View {
         Group {
             if lyricLines.isEmpty {
                 VStack(spacing: 14) {
@@ -144,27 +211,30 @@ struct NowPlayingView: View {
                         .font(.footnote)
                         .foregroundStyle(.white.opacity(0.42))
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(spacing: 24) {
+                        LazyVStack(spacing: 26) {
                             ForEach(lyricLines.indices, id: \.self) { index in
                                 Text(lyricLines[index].text)
-                                    .font(.system(size: index == activeLine ? 27 : 20,
+                                    .font(.system(size: index == activeLine ? 28 : 20,
                                                   weight: index == activeLine ? .bold : .semibold))
-                                    .foregroundStyle(.white.opacity(index == activeLine ? 1 : 0.38))
-                                    .blur(radius: index == activeLine ? 0 : 0.6)
+                                    .foregroundStyle(.white.opacity(index == activeLine ? 1 : 0.36))
+                                    .blur(radius: index == activeLine ? 0 : 0.8)
+                                    .scaleEffect(index == activeLine ? 1 : 0.96, anchor: .center)
                                     .multilineTextAlignment(.center)
                                     .frame(maxWidth: .infinity, alignment: .center)
-                                    .padding(.horizontal, 18)
+                                    .padding(.horizontal, 10)
                                     .id(index)
+                                    .animation(.easeInOut(duration: 0.28), value: activeLine)
                             }
                         }
                         .padding(.vertical, 150)
                     }
                     .mask(
                         LinearGradient(
-                            colors: [Color.clear, Color.white.opacity(0.45), Color.white, Color.white, Color.clear],
+                            colors: [Color.clear, Color.white.opacity(0.35), Color.white, Color.white, Color.clear],
                             startPoint: .top, endPoint: .bottom
                         )
                     )
@@ -172,23 +242,29 @@ struct NowPlayingView: View {
                         withAnimation { proxy.scrollTo(activeLine, anchor: .center) }
                     }
                     .onChange(of: activeLine) { new in
-                        withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(new, anchor: .center) }
+                        withAnimation(.easeInOut(duration: 0.42)) {
+                            proxy.scrollTo(new, anchor: .center)
+                        }
                     }
                 }
             }
         }
-        .padding(.top, 36)
+        .padding(.top, 8)
     }
 
     // MARK: - 底部信息 / 进度 / 控制
 
-    private var controlsArea: some View {
+    private func bottomPanel(showTitle: Bool) -> some View {
         VStack(spacing: 0) {
-            titleRow
+            if showTitle {
+                titleRow
+                    .frame(minHeight: 46, alignment: .leading)
+                    .padding(.bottom, 30)
+                    .transition(.opacity)
+            }
 
             progressBar
                 .frame(height: 6)
-                .padding(.top, 28)
 
             HStack {
                 Text(formatTime(player.progress))
@@ -216,7 +292,7 @@ struct NowPlayingView: View {
             .foregroundStyle(.white)
             .buttonStyle(.plain)
             .frame(maxWidth: 260)
-            .padding(.top, 30)
+            .padding(.top, 40)
 
             HStack(spacing: 9) {
                 Image(systemName: "speaker.fill").font(.system(size: 11))
@@ -224,10 +300,10 @@ struct NowPlayingView: View {
                 Image(systemName: "speaker.wave.3.fill").font(.system(size: 12))
             }
             .foregroundStyle(warmText)
-            .padding(.top, 44)
+            .padding(.top, 52)
 
             HStack(alignment: .center) {
-                Button { lyricsMode.toggle() } label: {
+                Button { toggleLyrics() } label: {
                     Image(systemName: "text.bubble.fill")
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(actionColor)
@@ -253,9 +329,9 @@ struct NowPlayingView: View {
             }
             .buttonStyle(.plain)
             .frame(maxWidth: 260)
-            .padding(.top, 18)
+            .padding(.top, 24)
         }
-        .padding(.bottom, 8)
+        .padding(.bottom, 10)
     }
 
     private var titleRow: some View {
@@ -282,13 +358,7 @@ struct NowPlayingView: View {
                         .background(Color.white.opacity(0.20))
                         .clipShape(Circle())
                 }
-                Menu {
-                    Button {
-                        lyricsMode.toggle()
-                    } label: {
-                        Label(lyricsMode ? "显示封面" : "显示歌词", systemImage: "text.bubble")
-                    }
-                } label: {
+                Button { toggleLyrics() } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(.white)
@@ -300,6 +370,12 @@ struct NowPlayingView: View {
         }
     }
 
+    private func toggleLyrics() {
+        withAnimation(.spring(response: 0.55, dampingFraction: 0.86)) {
+            lyricsMode.toggle()
+        }
+    }
+
     // MARK: - 进度条与音量条
 
     private var progressBar: some View {
@@ -308,7 +384,10 @@ struct NowPlayingView: View {
             let ratio = player.duration > 0 ? CGFloat(min(max(player.progress / player.duration, 0), 1)) : 0
             ZStack(alignment: .leading) {
                 Capsule().fill(trackColor)
-                Capsule().fill(fillColor).frame(width: width * ratio)
+                Capsule()
+                    .fill(fillColor)
+                    .frame(width: width * ratio)
+                    .animation(.linear(duration: 0.2), value: player.progress)
             }
             .contentShape(Rectangle())
             .gesture(
