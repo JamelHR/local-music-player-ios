@@ -226,17 +226,17 @@ struct NowPlayingView: View {
             .padding(.top, 52)
 
             HStack(alignment: .center) {
-                Button { lyricsMode.toggle() } label {
+                Button { lyricsMode.toggle() } label: {
                     lyricsGlyph
                 }
                 .frame(width: 60, height: 44)
                 Spacer()
-                Button { } label {
+                Button { } label: {
                     airplayGlyph
                 }
                 .frame(width: 60, height: 44)
                 Spacer()
-                Button { showQueue = true } label {
+                Button { showQueue = true } label: {
                     queueGlyph
                 }
                 .frame(width: 60, height: 44)
@@ -263,7 +263,7 @@ struct NowPlayingView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if let song {
-                Button { library.toggleFavorite(song) } label {
+                Button { library.toggleFavorite(song) } label: {
                     Image(systemName: library.isFavorite(song) ? "star.fill" : "star")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
