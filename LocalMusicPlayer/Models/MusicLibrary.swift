@@ -140,6 +140,26 @@ final class MusicLibrary: ObservableObject {
         defaults.set(favorites.map(\.uuidString), forKey: "lmp.favorites")
     }
 
+    /// 从资料库中删除歌曲：删除音频源文件及同名歌词/封面副作用文件，并刷新列表。
+    func delete(_ song: Song) {
+        let url = song.url
+        // 移除可能的配套文件（歌词、封面）
+        let base = url.deletingPathExtension()
+        let sidecars = [
+            base.appendingPathExtension("lrc"),
+            base.appendingPathExtension("png"),
+            base.appendingPathExtension("jpg")
+        ]
+        for file in [url] + sidecars {
+            if fileManager.fileExists(atPath: file.path) {
+                try? fileManager.removeItem(at: file)
+            }
+        }
+        favorites.remove(song.id)
+        defaults.set(favorites.map(\.uuidString), forKey: "lmp.favorites")
+        Task { await loadAll() }
+    }
+
     func isFavorite(_ song: Song) -> Bool { favorites.contains(song.id) }
 
     // MARK: - 资料库分组
