@@ -18,8 +18,10 @@ struct NowPlayingView: View {
 
     private var backgroundImage: UIImage? {
         if let data = song?.artworkData, let image = UIImage(data: data) { return image }
-        if let path = Bundle.main.path(forResource: "cover1", ofType: "png", subdirectory: "DemoMusic") {
-            return UIImage(contentsOfFile: path)
+        if let url = Bundle.main.url(forResource: "cover1", ofType: "png") ??
+                     Bundle.main.url(forResource: "cover1", ofType: "png", subdirectory: "DemoMusic"),
+           let image = UIImage(contentsOfFile: url.path) {
+            return image
         }
         return nil
     }
@@ -172,7 +174,7 @@ struct NowPlayingView: View {
                     .onAppear {
                         withAnimation { proxy.scrollTo(activeLine, anchor: .center) }
                     }
-                    .onChange(of: activeLine) { _, new in
+                    .onChange(of: activeLine) { new in
                         withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(new, anchor: .center) }
                     }
                 }
