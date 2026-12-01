@@ -228,7 +228,7 @@ struct NowPlayingView: View {
 
             HStack(alignment: .center) {
                 Button { lyricsMode.toggle() } label: {
-                    Image(systemName: lyricsMode ? "text.bubble.fill" : "text.bubble")
+                    Image(systemName: "text.bubble.fill")
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(actionColor)
                         .frame(width: 44, height: 36)
