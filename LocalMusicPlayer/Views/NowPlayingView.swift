@@ -6,13 +6,13 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var showQueue = false
-    @State private var lyricsMode = true
+    @State private var lyricsMode = false
 
     // 控制区暖色配色
     private let trackColor = Color(red: 0.53, green: 0.33, blue: 0.26)
     private let fillColor = Color(red: 0.92, green: 0.66, blue: 0.52)
     private let warmText = Color(red: 0.86, green: 0.65, blue: 0.55)
-    private let actionColor = Color(red: 0.78, green: 0.54, blue: 0.43)
+    private let actionColor = Color(red: 0.92, green: 0.68, blue: 0.54)
 
     private var song: Song? { player.currentSong }
 
@@ -35,22 +35,32 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
-        // 注意：body 不加 ignoresSafeArea，内容会自动避开状态栏（含灵动岛）
         ZStack {
             backgroundLayer
-            Color.black.opacity(0.10)
+            Color.black.opacity(0.08)
 
-            VStack(spacing: 0) {
-                header
-                    .padding(.horizontal, 22)
-                    .padding(.top, 6)
+            GeometryReader { geo in
+                VStack(spacing: 0) {
+                    dragHandle
 
-                contentArea
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Group {
+                        if lyricsMode {
+                            lyricsArea
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            VStack(spacing: 0) {
+                                coverArea(side: coverSide(in: geo.size))
+                                    .padding(.top, 70)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
 
-                controlsArea
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 8)
+                    controlsArea
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 26)
             }
         }
         .sheet(isPresented: $showQueue) {
@@ -58,8 +68,7 @@ struct NowPlayingView: View {
         }
     }
 
-    // MARK: - 背景（单独忽略安全区铺满屏幕）
-
+    // 背景单独忽略安全区，内容区正常避开状态栏与灵动岛
     private var backgroundLayer: some View {
         ZStack {
             if let image = backgroundImage {
@@ -86,98 +95,72 @@ struct NowPlayingView: View {
         .animation(.easeInOut(duration: 0.6), value: song?.id)
     }
 
-    // MARK: - 顶部
-
-    private var header: some View {
-        HStack(spacing: 11) {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 32, height: 32)
-            }
-            ArtworkView(data: song?.artworkData, size: 46, cornerRadius: 6)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(song?.title ?? "未播放")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(song?.artist ?? "")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.72))
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 4)
-            if let song {
-                Button { library.toggleFavorite(song) } label: {
-                    Image(systemName: library.isFavorite(song) ? "star.fill" : "star")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 32, height: 32)
-                        .background(Color.white.opacity(0.20))
-                        .clipShape(Circle())
-                }
-                Menu {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Label("前往艺人", systemImage: "mic.fill")
-                    }
-                    Button {
-                        dismiss()
-                    } label: {
-                        Label("前往专辑", systemImage: "square.stack")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 32, height: 32)
-                        .background(Color.white.opacity(0.20))
-                        .clipShape(Circle())
-                }
-            }
+    private var dragHandle: some View {
+        Button { dismiss() } label: {
+            Capsule()
+                .fill(Color.white.opacity(0.62))
+                .frame(width: 38, height: 5)
+                .frame(height: 16)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .padding(.top, 2)
     }
 
-    // MARK: - 歌词 / 封面
+    private func coverSide(in size: CGSize) -> CGFloat {
+        min(min(size.width * 0.65, size.height * 0.30), 280)
+    }
 
-    private var contentArea: some View {
-        ZStack {
-            if lyricsMode {
-                lyricsArea
+    // MARK: - 封面（严格正方形，按屏宽自适应，绝不拉伸变形）
+
+    private func coverArea(side: CGFloat) -> some View {
+        Group {
+            if let image = backgroundImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: side, height: side)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .shadow(color: Color.black.opacity(0.35), radius: 18, x: 0, y: 10)
             } else {
-                artworkArea
+                ArtworkView(data: nil, size: side, cornerRadius: 12)
+                    .shadow(color: Color.black.opacity(0.35), radius: 18, x: 0, y: 10)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .center)
     }
+
+    // MARK: - 歌词模式
 
     private var lyricsArea: some View {
         Group {
             if lyricLines.isEmpty {
-                VStack(spacing: 18) {
-                    artworkArea
+                VStack(spacing: 14) {
                     Text("暂无歌词")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.72))
+                    Text("轻点左下角图标返回封面")
                         .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(.white.opacity(0.42))
                 }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(spacing: 22) {
+                        LazyVStack(spacing: 24) {
                             ForEach(lyricLines.indices, id: \.self) { index in
                                 Text(lyricLines[index].text)
-                                    .font(.system(size: index == activeLine ? 28 : 21,
+                                    .font(.system(size: index == activeLine ? 27 : 20,
                                                   weight: index == activeLine ? .bold : .semibold))
                                     .foregroundStyle(.white.opacity(index == activeLine ? 1 : 0.38))
                                     .blur(radius: index == activeLine ? 0 : 0.6)
                                     .multilineTextAlignment(.center)
                                     .frame(maxWidth: .infinity, alignment: .center)
-                                    .padding(.horizontal, 28)
+                                    .padding(.horizontal, 18)
                                     .id(index)
                             }
                         }
-                        .padding(.vertical, 160)
+                        .padding(.vertical, 150)
                     }
                     .mask(
                         LinearGradient(
@@ -194,32 +177,18 @@ struct NowPlayingView: View {
                 }
             }
         }
+        .padding(.top, 36)
     }
 
-    /// 封面按正方形自适应居中，最大宽度 300，绝不被拉伸到屏幕外
-    private var artworkArea: some View {
-        Group {
-            if let image = backgroundImage {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .aspectRatio(1, contentMode: .fit)
-                    .frame(maxWidth: 300)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                    .shadow(radius: 18)
-            } else {
-                ArtworkView(data: nil, size: 240, cornerRadius: 14)
-            }
-        }
-        .padding(.horizontal, 28)
-    }
-
-    // MARK: - 控制区
+    // MARK: - 底部信息 / 进度 / 控制
 
     private var controlsArea: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 0) {
+            titleRow
+
             progressBar
                 .frame(height: 6)
+                .padding(.top, 30)
 
             HStack {
                 Text(formatTime(player.progress))
@@ -229,6 +198,7 @@ struct NowPlayingView: View {
             .font(.system(size: 12, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(warmText)
+            .padding(.top, 8)
 
             HStack(alignment: .center, spacing: 44) {
                 Button { player.previous() } label: {
@@ -245,6 +215,7 @@ struct NowPlayingView: View {
             }
             .foregroundStyle(.white)
             .buttonStyle(.plain)
+            .padding(.top, 34)
 
             HStack(spacing: 9) {
                 Image(systemName: "speaker.fill").font(.system(size: 11))
@@ -252,21 +223,69 @@ struct NowPlayingView: View {
                 Image(systemName: "speaker.wave.3.fill").font(.system(size: 12))
             }
             .foregroundStyle(warmText)
+            .padding(.top, 52)
 
             HStack(alignment: .center) {
-                Button { lyricsMode.toggle() } label: {
-                    lyricsGlyph.frame(width: 44, height: 36).contentShape(Rectangle())
+                Button { lyricsMode.toggle() } label {
+                    lyricsGlyph
                 }
+                .frame(width: 60, height: 44)
                 Spacer()
-                Button { } label: {
-                    airplayGlyph.frame(width: 44, height: 36).contentShape(Rectangle())
+                Button { } label {
+                    airplayGlyph
                 }
+                .frame(width: 60, height: 44)
                 Spacer()
-                Button { showQueue = true } label: {
-                    queueGlyph.frame(width: 44, height: 36).contentShape(Rectangle())
+                Button { showQueue = true } label {
+                    queueGlyph
                 }
+                .frame(width: 60, height: 44)
             }
             .buttonStyle(.plain)
+            .padding(.top, 24)
+        }
+        .padding(.bottom, 10)
+    }
+
+    private var titleRow: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(song?.title ?? "未播放")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(song?.artist ?? "")
+                    .font(.system(size: 15))
+                    .foregroundStyle(.white.opacity(0.66))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let song {
+                Button { library.toggleFavorite(song) } label {
+                    Image(systemName: library.isFavorite(song) ? "star.fill" : "star")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Color.white.opacity(0.20))
+                        .clipShape(Circle())
+                }
+                Menu {
+                    Button {
+                        lyricsMode.toggle()
+                    } label: {
+                        Label(lyricsMode ? "显示封面" : "显示歌词", systemImage: "text.bubble")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Color.white.opacity(0.20))
+                        .clipShape(Circle())
+                }
+            }
         }
     }
 
@@ -290,6 +309,7 @@ struct NowPlayingView: View {
             }
             .offset(x: 9, y: -13)
         }
+        .frame(width: 34, height: 32)
     }
 
     private var airplayGlyph: some View {
@@ -314,6 +334,7 @@ struct NowPlayingView: View {
                 .stroke(actionColor, lineWidth: 2.6)
             }
         }
+        .frame(width: 34, height: 32)
     }
 
     private var queueGlyph: some View {
@@ -332,6 +353,7 @@ struct NowPlayingView: View {
                 }
             }
         }
+        .frame(width: 34, height: 32)
     }
 
     // MARK: - 进度条与音量条
