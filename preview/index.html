@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>本地音乐播放器 · UI 预览</title>
+<style>
+  :root{
+    --red:#e82429;
+    --ink:#161617;
+    --muted:#8e8e93;
+    --line:rgba(0,0,0,.09);
+    --gray:#f2f2f7;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;
+    background:radial-gradient(circle at 20% 0%,#2c2d31 0,#151518 55%,#0e0e10 100%);
+    color:#f5f5f7;
+    min-height:100vh;
+  }
+  header.top{
+    max-width:1500px;margin:0 auto;padding:34px 26px 12px;
+    display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;
+  }
+  header.top h1{font-size:26px;margin:0 0 6px;letter-spacing:.4px}
+  header.top p{margin:0;color:#a1a1a8;font-size:13px;line-height:1.6}
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:12px;color:#d8d8dc;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:#31c27c;box-shadow:0 0 12px #31c27c}
+
+  .stage{
+    max-width:1500px;margin:0 auto;padding:18px 26px 60px;
+    display:grid;grid-template-columns:repeat(4,minmax(300px,1fr));gap:26px;align-items:start;
+  }
+  @media(max-width:1250px){.stage{grid-template-columns:repeat(2,minmax(300px,1fr))}}
+  @media(max-width:700px){.stage{grid-template-columns:1fr}}
+
+  .phone{
+    width:100%;max-width:350px;aspect-ratio:9/19.2;margin:0 auto;
+    border-radius:46px;border:9px solid #303033;background:#fff;color:var(--ink);
+    box-shadow:0 30px 70px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.08);
+    overflow:hidden;position:relative;
+  }
+  .screen{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column}
+  .phone::after{
+    content:"";position:absolute;top:9px;left:50%;transform:translateX(-50%);
+    width:104px;height:26px;background:#1b1b1d;border-radius:0 0 16px 16px;z-index:30;
+  }
+  .status{
+    height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;
+    padding:12px 24px 0;font-size:12px;font-weight:700;color:#111;z-index:20;
+  }
+  .status .right{display:flex;align-items:center;gap:5px;font-size:10px}
+  .sig{display:flex;align-items:flex-end;gap:2px;height:10px}
+  .sig i{width:3px;background:currentColor;border-radius:1px;display:block}
+  .sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:10px}
+  .wifi{width:13px;height:10px;border:2px solid currentColor;border-bottom:0;border-radius:50% 50% 0 0;opacity:.95}
+  .batt{width:20px;height:10px;border:1.5px solid currentColor;border-radius:3px;position:relative;padding:1.5px}
+  .batt::after{content:"";position:absolute;right:-4px;top:2.5px;width:2px;height:4px;background:currentColor;border-radius:0 1px 1px 0}
+  .batt span{display:block;height:100%;width:68%;background:currentColor;border-radius:1px}
+
+  /* ---------- 资料库 ---------- */
+  .lib-nav{display:flex;align-items:center;justify-content:space-between;padding:10px 20px 4px}
+  .lib-nav .title{font-size:30px;font-weight:800;letter-spacing:-.6px}
+  .icon-btn{width:32px;height:32px;display:grid;place-items:center;border:0;background:transparent;color:var(--red);cursor:pointer}
+  .icon-btn svg{width:20px;height:20px}
+  .lib-scroll{flex:1;overflow:auto;padding:4px 20px 26px}
+  .lib-scroll::-webkit-scrollbar,.song-scroll::-webkit-scrollbar,.lyric-scroll::-webkit-scrollbar{display:none}
+  .menu-row{display:flex;align-items:center;gap:15px;height:57px;border-bottom:1px solid var(--line);cursor:pointer}
+  .menu-row .mi{width:27px;display:grid;place-items:center;color:var(--red)}
+  .menu-row .mi svg{width:23px;height:23px}
+  .menu-row .mt{font-size:18px;font-weight:600;flex:1}
+  .menu-row .chev{color:#c7c7cc;font-size:15px}
+  .section-title{font-size:21px;font-weight:800;margin:24px 0 12px}
+  .recent-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .album-card{cursor:pointer}
+  .album-card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .album-card .n{font-size:12.5px;font-weight:600;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .album-card .a{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ---------- 歌曲列表 ---------- */
+  .subnav{display:flex;align-items:center;gap:5px;padding:2px 18px 4px;color:var(--red);font-size:14px}
+  .subnav .back{font-size:22px;line-height:1}
+  .song-title{font-size:32px;font-weight:800;letter-spacing:-.6px;padding:0 20px 12px}
+  .search{
+    margin:0 18px 12px;height:35px;border-radius:10px;background:var(--gray);
+    display:flex;align-items:center;gap:7px;padding:0 11px;color:#8e8e93;font-size:14px;
+  }
+  .search svg{width:15px;height:15px}
+  .play-row{display:flex;gap:11px;padding:0 18px 12px}
+  .play-row button{
+    flex:1;height:40px;border:0;border-radius:9px;background:var(--gray);color:var(--red);
+    font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
+  }
+  .song-wrap{flex:1;position:relative;min-height:0}
+  .song-scroll{height:100%;overflow:auto;padding:0 0 20px}
+  .song-row{display:flex;align-items:center;gap:11px;padding:8px 46px 8px 18px;border-bottom:1px solid var(--line);cursor:pointer}
+  .song-row img{width:48px;height:48px;border-radius:5px;object-fit:cover;flex:none}
+  .song-row .meta{flex:1;min-width:0}
+  .song-row .meta b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .song-row .meta span{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .song-row .down{color:#c9c9ce;font-size:17px}
+  .song-row .more{color:#8e8e93;font-size:18px;letter-spacing:1px}
+  .alpha{
+    position:absolute;right:3px;top:4px;display:flex;flex-direction:column;z-index:5;
+    font-size:8px;font-weight:800;color:var(--red);line-height:13px;text-align:center;width:16px;
+  }
+  .alpha span{cursor:pointer}
+  .alpha span:first-child{font-size:7px}
+
+  /* ---------- 播放器通用 ---------- */
+  .player{color:#fff;background:#3a2018}
+  .player .status{color:#fff}
+  .blur-bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(58px) saturate(1.25);transform:scale(1.2);opacity:.9;z-index:0}
+  .tint{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(126,64,39,.80) 0%,rgba(69,34,25,.90) 48%,rgba(24,20,19,.96) 100%)}
+  .player .screen>*:not(.blur-bg):not(.tint){position:relative;z-index:2}
+  .handle{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.55);margin:5px auto 8px;flex:none}
+  .cover-stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding-top:58px}
+  .cover-stage img{width:65%;max-width:216px;aspect-ratio:1;object-fit:cover;border-radius:12px;box-shadow:0 14px 30px rgba(0,0,0,.38)}
+  .cover-meta{display:flex;align-items:center;gap:10px;padding:0 20px;flex:none}
+  .cover-meta .info{flex:1;min-width:0}
+  .cover-meta b{font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cover-meta span{font-size:13px;color:rgba(255,255,255,.68)}
+  .cover-meta .round{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;flex:none;cursor:pointer;font-size:13px}
+  .cover-meta{margin-bottom:24px}
+  .np-head{display:flex;align-items:center;gap:10px;padding:0 20px;flex:none}
+  .np-head img{width:46px;height:46px;border-radius:5px;object-fit:cover;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+  .np-head .info{flex:1;min-width:0}
+  .np-head .info b{font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .np-head .info span{font-size:12px;color:rgba(255,255,255,.7)}
+  .np-head .round{
+    width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;flex:none;cursor:pointer;
+  }
+  .np-head .round svg{width:15px;height:15px}
+
+  .lyric-scroll{
+    flex:1;min-height:0;overflow:auto;padding:60px 22px 30px;
+    -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%,#000 76%,transparent 100%);
+    mask-image:linear-gradient(180deg,transparent 0,#000 16%,#000 76%,transparent 100%);
+  }
+  .lyric{font-size:27px;font-weight:700;line-height:1.28;margin:0 0 26px;color:rgba(255,255,255,.28);filter:blur(.7px);transition:.45s cubic-bezier(.22,.8,.3,1);cursor:pointer;text-align:center}
+  .lyric.active{font-size:33px;font-weight:800;color:#fff;filter:none;letter-spacing:-.4px}
+  .lyric.sub{color:rgba(255,255,255,.42)}
+
+  .controls{flex:none;padding:4px 22px 0}
+  .track{height:9px;border-radius:5px;background:#8b5849;position:relative;cursor:pointer;overflow:hidden}
+  .track .fill{height:100%;border-radius:5px;background:#e8aa86;width:18%;transition:width .3s linear}
+  .times{display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:#d8a58e;margin-top:7px;font-variant-numeric:tabular-nums}
+  .transport{display:flex;align-items:center;justify-content:center;gap:48px;margin:22px 0 16px}
+  .transport button{border:0;background:transparent;color:#fff;cursor:pointer;display:grid;place-items:center;padding:4px}
+  .transport .skip svg{width:30px;height:30px;fill:#fff}
+  .transport .main svg{width:38px;height:38px;fill:#fff}
+  .volume{display:flex;align-items:center;gap:9px;color:#d8a58e}
+  .volume .vtrack{flex:1;height:5px;background:#8b5849;border-radius:4px;position:relative;overflow:hidden}
+  .volume .vtrack::after{content:"";position:absolute;left:0;top:0;bottom:0;width:62%;background:#e8aa86;border-radius:4px}
+  .bottom-actions{display:flex;align-items:center;justify-content:space-between;padding:20px 2px 4px;color:#c78b70}
+  .bottom-actions .act,.bottom-actions .mid{width:48px;height:40px;display:grid;place-items:center;cursor:pointer;opacity:.82}
+  .bottom-actions .act.on{opacity:1}
+  .bottom-actions svg{width:30px;height:30px;fill:#c78b70}
+
+  /* ---------- 队列 ---------- */
+  .queue-label{font-size:17px;font-weight:700;padding:22px 22px 8px}
+  .queue-tools{display:flex;align-items:center;gap:12px;padding:0 22px 10px}
+  .qbtn{width:35px;height:32px;border-radius:9px;background:rgba(255,255,255,.14);display:grid;place-items:center;cursor:pointer}
+  .qbtn svg{width:17px;height:17px}
+  .qbtn.hot{background:rgba(255,255,255,.26)}
+  .qempty{flex:1;display:grid;place-items:center;color:rgba(255,255,255,.45);font-size:14px}
+
+  .caption{text-align:center;font-size:12px;color:#8d8d94;margin-top:12px;line-height:1.5}
+  .caption b{color:#d8d8dc;font-weight:600}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>本地音乐播放器 · UI 预览</h1>
+    <p>高保真界面原型：资料库 / 歌曲列表 / 正在播放歌词页 / 待播放清单。动效与配色参考 Apple Music iOS 17 风格。</p>
+  </div>
+  <div class="badge"><span class="dot"></span> QQ 音乐风格图标 · 独立本地音乐库</div>
+</header>
+
+<main class="stage">
+
+  <!-- ============ 1. 资料库 ============ -->
+  <section>
+    <div class="phone light">
+      <div class="screen">
+        <div class="status">
+          <span>11:03</span>
+          <span class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"><span></span></span></span>
+        </div>
+        <div class="lib-nav">
+          <div class="title">资料库</div>
+          <button class="icon-btn" aria-label="导入本地歌曲" title="导入本地歌曲"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        </div>
+        <div class="lib-scroll">
+          <div class="menu-row"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></span><span class="mt">艺人</span><span class="chev">›</span></div>
+          <div class="menu-row"><span class="mi"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 18V5l10-2v13M9 8l10-2"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg></span><span class="mt">歌曲</span><span class="chev">›</span></div>
+          <div class="section-title">最近添加</div>
+          <div class="recent-grid">
+            <div class="album-card">
+              <img src="assets/cover1.png" alt="封面1" />
+              <div class="n">Midnight Playlist</div><div class="a">本地音乐</div>
+            </div>
+            <div class="album-card">
+              <img src="assets/cover3.png" alt="封面3" />
+              <div class="n">Golden Hour</div><div class="a">Demo Artist</div>
+            </div>
+            <div class="album-card">
+              <img src="assets/cover2.png" alt="封面2" />
+              <div class="n">Ocean Breeze</div><div class="a">本地音乐</div>
+            </div>
+            <div class="album-card">
+              <img src="assets/cover1.png" alt="封面1" />
+              <div class="n">Night Drive</div><div class="a">Various</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>资料库</b> · 红色强调图标 / 最近添加网格</div>
+  </section>
+
+  <!-- ============ 2. 歌曲列表 ============ -->
+  <section>
+    <div class="phone light">
+      <div class="screen">
+        <div class="status">
+          <span>11:03</span>
+          <span class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"><span></span></span></span>
+        </div>
+        <div class="subnav"><span class="back">‹</span><span>资料库</span></div>
+        <div class="song-title">歌曲</div>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          在歌曲中查找
+        </div>
+        <div class="play-row">
+          <button><span style="color:var(--red)">▶</span> 播放</button>
+          <button><span style="font-size:16px">🔀</span> 随机播放</button>
+        </div>
+        <div class="song-wrap">
+          <div class="song-scroll">
+            <div class="song-row"><img src="assets/cover1.png"/><div class="meta"><b>Midnight Playlist</b><span>本地音乐</span></div><span class="down">⬇︎</span><span class="more">•••</span></div>
+            <div class="song-row"><img src="assets/cover2.png"/><div class="meta"><b>Ocean Breeze</b><span>本地音乐</span></div><span class="down">⬇︎</span><span class="more">•••</span></div>
+            <div class="song-row"><img src="assets/cover3.png"/><div class="meta"><b>Golden Hour</b><span>Demo Artist</span></div><span class="down">⬇︎</span><span class="more">•••</span></div>
+            <div class="song-row"><img src="assets/cover1.png"/><div class="meta"><b>After Rain</b><span>本地音乐</span></div><span class="down">⬇︎</span><span class="more">•••</span></div>
+            <div class="song-row"><img src="assets/cover2.png"/><div class="meta"><b>Blue Hour</b><span>Demo Artist</span></div><span class="down">⬇︎</span><span class="more">•••</span></div>
+            <div class="song-row"><img src="assets/cover3.png"/><div class="meta"><b>Sunset Loop</b><span>本地音乐</span></div><span class="down">⬇︎</span><span class="more">•••</span></div>
+            <div class="song-row"><img src="assets/cover1.png"/><div class="meta"><b>Quiet Night</b><span>Various</span></div><span class="down">⬇︎</span><span class="more">•••</span></div>
+            <div class="song-row"><img src="assets/cover2.png"/><div class="meta"><b>Sea Breeze</b><span>本地音乐</span></div><span class="down">⬇︎</span><span class="more">•••</span></div>
+          </div>
+          <div class="alpha"><span>#</span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span><span>I</span><span>J</span><span>K</span><span>L</span><span>M</span><span>N</span><span>O</span><span>P</span><span>Q</span><span>R</span><span>S</span><span>T</span><span>U</span><span>V</span><span>W</span><span>X</span><span>Y</span><span>Z</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>歌曲</b> · 搜索 / 播放 / 随机 / 字母索引</div>
+  </section>
+
+  <!-- ============ 3. 正在播放 · 封面（比例参照 Apple Music） ============ -->
+  <section>
+    <div class="phone player">
+      <div class="blur-bg" style="background-image:url('assets/cover2.png')"></div>
+      <div class="tint"></div>
+      <div class="screen">
+        <div class="status">
+          <span>15:22</span>
+          <span class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"><span></span></span></span>
+        </div>
+        <div class="handle"></div>
+        <div class="cover-stage">
+          <img src="assets/cover2.png" alt="封面" />
+        </div>
+        <div class="controls">
+          <div class="cover-meta">
+            <div class="info"><b>GOOD BOY (TAEYANG 2017 W)</b><span>太阳</span></div>
+            <div class="round">☆</div><div class="round">•••</div>
+          </div>
+          <div class="track" id="coverTrack"><div class="fill" style="width:34%"></div></div>
+          <div class="times"><span>0:59</span><span>-1:45</span></div>
+          <div class="transport">
+            <button class="skip" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M6 5h3v14H6zM20 5v14l-11-7z"/></svg></button>
+            <button class="main" aria-label="播放"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="skip" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M15 5h3v14h-3zM4 5v14l11-7z"/></svg></button>
+          </div>
+          <div class="volume">
+            <span>◀</span><div class="vtrack"></div><span>)))</span>
+          </div>
+          <div class="bottom-actions">
+            <div class="act" title="歌词"><svg viewBox="0 0 32 32"><path d="M8 4H25a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H14l-7 5v-5H8a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z"/><circle cx="12" cy="14" r="1.8" fill="#7a4734"/><circle cx="19" cy="14" r="1.8" fill="#7a4734"/></svg></div>
+            <div class="mid" title="AirPlay"><svg viewBox="0 0 32 32"><path d="M7 23h18L16 13z"/><path d="M9 17a10 10 0 0 1 14 0M6 13a14 14 0 0 1 20 0" fill="none" stroke="#c78b70" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+            <div class="act" title="播放队列"><svg viewBox="0 0 32 32"><rect x="3" y="4" width="26" height="24" rx="6"/><g fill="#7a4734"><circle cx="9" cy="11" r="1.7"/><rect x="13" y="10" width="11" height="2" rx="1"/><circle cx="9" cy="16" r="1.7"/><rect x="13" y="15" width="11" height="2" rx="1"/><circle cx="9" cy="21" r="1.7"/><rect x="13" y="20" width="11" height="2" rx="1"/></g></svg></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>正在播放 · 封面</b> · 封面严格正方形，宽度约为屏幕的 65%，标题与 controls 固定在底部</div>
+  </section>
+
+  <!-- ============ 4. 正在播放 · 歌词 ============ -->
+  <section>
+    <div class="phone player">
+      <div class="blur-bg" style="background-image:url('assets/cover3.png')"></div>
+      <div class="tint"></div>
+      <div class="screen">
+        <div class="status">
+          <span>11:04</span>
+          <span class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"><span></span></span></span>
+        </div>
+        <div class="handle"></div>
+        <div class="np-head">
+          <img src="assets/cover3.png" alt="" />
+          <div class="info"><b>GOLDEN HOUR (DEMO VERSION)</b><span>Demo Artist</span></div>
+          <div class="round"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></div>
+          <div class="round">•••</div>
+        </div>
+
+        <div class="lyric-scroll" id="lyricScroll">
+          <p class="lyric">♪ Golden Hour</p>
+          <p class="lyric active">落日把房间染成橘色</p>
+          <p class="lyric sub">音符在光影里慢慢浮现</p>
+          <p class="lyric">这一刻 只听喜欢的歌</p>
+          <p class="lyric">Local Music Player</p>
+          <p class="lyric">把喜欢的音乐放进文件夹</p>
+          <p class="lyric">这里的每一首都属于你</p>
+        </div>
+
+        <div class="controls">
+          <div class="track" id="track"><div class="fill"></div></div>
+          <div class="times"><span id="elapsed">0:53</span><span id="remain">-1:51</span></div>
+          <div class="transport">
+            <button class="skip" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M6 5h3v14H6zM20 5v14l-11-7z"/></svg></button>
+            <button class="main" id="mainPlay" aria-label="播放/暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="skip" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M15 5h3v14h-3zM4 5v14l11-7z"/></svg></button>
+          </div>
+          <div class="volume">
+            <span>◀</span><div class="vtrack"></div><span>)))</span>
+          </div>
+          <div class="bottom-actions">
+            <div class="act on" title="歌词"><svg viewBox="0 0 32 32"><path d="M8 4H25a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H14l-7 5v-5H8a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z"/><circle cx="12" cy="14" r="1.8" fill="#7a4734"/><circle cx="19" cy="14" r="1.8" fill="#7a4734"/></svg></div>
+            <div class="mid" title="AirPlay"><svg viewBox="0 0 32 32"><path d="M7 23h18L16 13z"/><path d="M9 17a10 10 0 0 1 14 0M6 13a14 14 0 0 1 20 0" fill="none" stroke="#c78b70" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+            <div class="act" title="播放队列"><svg viewBox="0 0 32 32"><rect x="3" y="4" width="26" height="24" rx="6"/><g fill="#7a4734"><circle cx="9" cy="11" r="1.7"/><rect x="13" y="10" width="11" height="2" rx="1"/><circle cx="9" cy="16" r="1.7"/><rect x="13" y="15" width="11" height="2" rx="1"/><circle cx="9" cy="21" r="1.7"/><rect x="13" y="20" width="11" height="2" rx="1"/></g></svg></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>正在播放</b> · 专辑取色模糊背景 / 大歌词高亮 / 进度与音量</div>
+  </section>
+
+  <!-- ============ 5. 待播放清单 ============ -->
+  <section>
+    <div class="phone player">
+      <div class="blur-bg" style="background-image:url('assets/cover1.png')"></div>
+      <div class="tint"></div>
+      <div class="screen">
+        <div class="status">
+          <span>11:04</span>
+          <span class="right"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="wifi"></span><span class="batt"><span></span></span></span>
+        </div>
+        <div class="handle"></div>
+        <div class="np-head">
+          <img src="assets/cover1.png" alt="" />
+          <div class="info"><b>MIDNIGHT PLAYLIST (DEMO)</b><span>本地音乐</span></div>
+          <div class="round">☆</div><div class="round">•••</div>
+        </div>
+        <div class="queue-label">待播放清单</div>
+        <div class="queue-tools">
+          <div class="qbtn"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></div>
+          <div class="qbtn hot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></div>
+          <div class="qbtn hot" style="font-size:16px">∞</div>
+        </div>
+        <div class="qempty">队列中的歌曲会显示在这里</div>
+        <div class="controls">
+          <div class="track"><div class="fill" style="width:36%"></div></div>
+          <div class="times"><span>0:53</span><span>-1:51</span></div>
+          <div class="transport">
+            <button class="skip"><svg viewBox="0 0 24 24"><path d="M6 5h3v14H6zM20 5v14l-11-7z"/></svg></button>
+            <button class="main"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button class="skip"><svg viewBox="0 0 24 24"><path d="M15 5h3v14h-3zM4 5v14l11-7z"/></svg></button>
+          </div>
+          <div class="volume"><span>◀</span><div class="vtrack"></div><span>)))</span></div>
+          <div class="bottom-actions">
+            <div class="act"><svg viewBox="0 0 32 32"><path d="M8 4H25a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H14l-7 5v-5H8a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z"/><circle cx="12" cy="14" r="1.8" fill="#7a4734"/><circle cx="19" cy="14" r="1.8" fill="#7a4734"/></svg></div>
+            <div class="mid"><svg viewBox="0 0 32 32"><path d="M7 23h18L16 13z"/><path d="M9 17a10 10 0 0 1 14 0M6 13a14 14 0 0 1 20 0" fill="none" stroke="#c78b70" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+            <div class="act on"><svg viewBox="0 0 32 32"><rect x="3" y="4" width="26" height="24" rx="6"/><g fill="#7a4734"><circle cx="9" cy="11" r="1.7"/><rect x="13" y="10" width="11" height="2" rx="1"/><circle cx="9" cy="16" r="1.7"/><rect x="13" y="15" width="11" height="2" rx="1"/><circle cx="9" cy="21" r="1.7"/><rect x="13" y="20" width="11" height="2" rx="1"/></g></svg></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="caption"><b>待播放清单</b> · 随机 / 循环 / 无限模式</div>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  const lines = Array.from(document.querySelectorAll('#lyricScroll .lyric'));
+  const fill = document.querySelector('#track .fill');
+  const elapsed = document.getElementById('elapsed');
+  const remain = document.getElementById('remain');
+  const main = document.getElementById('mainPlay');
+  let t = 53, total = 164, playing = false, idx = 1;
+
+  function fmt(s){ s = Math.max(0, Math.floor(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+  function render(){
+    fill.style.width = (t/total*100).toFixed(2) + '%';
+    elapsed.textContent = fmt(t);
+    remain.textContent = '-' + fmt(total - t);
+  }
+  function setActive(i){
+    idx = (i + lines.length) % lines.length;
+    lines.forEach((el,j)=>{
+      el.classList.toggle('active', j===idx);
+      el.classList.toggle('sub', j===idx+1 || j===idx-1);
+    });
+    const el = lines[idx];
+    if(el && el.scrollIntoView){
+      el.scrollIntoView({behavior:'smooth', block:'center'});
+    }
+  }
+  lines.forEach((el,i)=>el.addEventListener('click',()=>setActive(i)));
+  main.addEventListener('click',()=>{
+    playing = !playing;
+    main.innerHTML = playing
+      ? '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  });
+  setInterval(()=>{
+    if(!playing) return;
+    t += 0.25;
+    if(t>=total) t=0;
+    render();
+  },250);
+  setInterval(()=>{ if(playing) setActive(idx+1); },3200);
+  render();
+})();
+</script>
+</body>
+</html>
