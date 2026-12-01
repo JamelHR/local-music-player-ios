@@ -108,7 +108,7 @@ struct NowPlayingView: View {
     }
 
     private func coverSide(in size: CGSize) -> CGFloat {
-        min(min(size.width * 0.65, size.height * 0.30), 280)
+        min(min(size.width * 0.65, size.height * 0.34), 280)
     }
 
     // MARK: - 封面（严格正方形，按屏宽自适应，绝不拉伸变形）
@@ -188,7 +188,7 @@ struct NowPlayingView: View {
 
             progressBar
                 .frame(height: 6)
-                .padding(.top, 30)
+                .padding(.top, 28)
 
             HStack {
                 Text(formatTime(player.progress))
@@ -215,7 +215,8 @@ struct NowPlayingView: View {
             }
             .foregroundStyle(.white)
             .buttonStyle(.plain)
-            .padding(.top, 34)
+            .frame(maxWidth: 260)
+            .padding(.top, 30)
 
             HStack(spacing: 9) {
                 Image(systemName: "speaker.fill").font(.system(size: 11))
@@ -223,28 +224,38 @@ struct NowPlayingView: View {
                 Image(systemName: "speaker.wave.3.fill").font(.system(size: 12))
             }
             .foregroundStyle(warmText)
-            .padding(.top, 52)
+            .padding(.top, 44)
 
             HStack(alignment: .center) {
                 Button { lyricsMode.toggle() } label: {
-                    lyricsGlyph
+                    Image(systemName: lyricsMode ? "text.bubble.fill" : "text.bubble")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(actionColor)
+                        .frame(width: 44, height: 36)
+                        .contentShape(Rectangle())
                 }
-                .frame(width: 60, height: 44)
                 Spacer()
                 Button { } label: {
-                    airplayGlyph
+                    Image(systemName: "airplayaudio")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(actionColor)
+                        .frame(width: 44, height: 36)
+                        .contentShape(Rectangle())
                 }
-                .frame(width: 60, height: 44)
                 Spacer()
                 Button { showQueue = true } label: {
-                    queueGlyph
+                    Image(systemName: "list.bullet")
+                        .font(.system(size: 25, weight: .bold))
+                        .foregroundStyle(actionColor)
+                        .frame(width: 44, height: 36)
+                        .contentShape(Rectangle())
                 }
-                .frame(width: 60, height: 44)
             }
             .buttonStyle(.plain)
-            .padding(.top, 24)
+            .frame(maxWidth: 260)
+            .padding(.top, 18)
         }
-        .padding(.bottom, 10)
+        .padding(.bottom, 8)
     }
 
     private var titleRow: some View {
@@ -287,73 +298,6 @@ struct NowPlayingView: View {
                 }
             }
         }
-    }
-
-    // MARK: - 底部一体化实心图标（颜色即图标本体）
-
-    private var lyricsGlyph: some View {
-        ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 7)
-                .fill(actionColor)
-                .frame(width: 29, height: 23)
-            Path { p in
-                p.move(to: CGPoint(x: 5, y: 21))
-                p.addLine(to: CGPoint(x: 2, y: 28))
-                p.addLine(to: CGPoint(x: 13, y: 21))
-                p.closeSubpath()
-            }
-            .fill(actionColor)
-            HStack(spacing: 3) {
-                Circle().fill(trackColor).frame(width: 3.5, height: 3.5)
-                Circle().fill(trackColor).frame(width: 3.5, height: 3.5)
-            }
-            .offset(x: 9, y: -13)
-        }
-        .frame(width: 34, height: 32)
-    }
-
-    private var airplayGlyph: some View {
-        ZStack {
-            Path { p in
-                p.move(to: CGPoint(x: 8, y: 26))
-                p.addLine(to: CGPoint(x: 26, y: 26))
-                p.addLine(to: CGPoint(x: 17, y: 16))
-                p.closeSubpath()
-            }
-            .fill(actionColor)
-            ForEach(0..<3) { i in
-                Path { p in
-                    p.addArc(
-                        center: CGPoint(x: 17, y: 18),
-                        radius: CGFloat(5 + i * 4),
-                        startAngle: .degrees(205),
-                        endAngle: .degrees(335),
-                        clockwise: false
-                    )
-                }
-                .stroke(actionColor, lineWidth: 2.6)
-            }
-        }
-        .frame(width: 34, height: 32)
-    }
-
-    private var queueGlyph: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 7)
-                .fill(actionColor)
-                .frame(width: 29, height: 26)
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(0..<3) { _ in
-                    HStack(spacing: 4) {
-                        Circle().fill(trackColor).frame(width: 3, height: 3)
-                        RoundedRectangle(cornerRadius: 1)
-                            .fill(trackColor)
-                            .frame(width: 13, height: 2)
-                    }
-                }
-            }
-        }
-        .frame(width: 34, height: 32)
     }
 
     // MARK: - 进度条与音量条
