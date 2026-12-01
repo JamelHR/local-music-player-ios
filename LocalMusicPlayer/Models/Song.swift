@@ -46,7 +46,8 @@ struct Song: Identifiable, Hashable {
                 // ID3 USLT / 内嵌歌词等
                 if lyrics == nil,
                    let v = item.stringValue,
-                   item.identifier.lowercased().contains("lyric") {
+                   let ident = item.identifier?.rawValue.lowercased(),
+                   ident.contains("lyric") {
                     lyrics = v
                 }
             }
