@@ -1,0 +1,86 @@
+name: Build Local Music Player IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build unsigned IPA on macOS
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      # 图标、封面、示例音频与工程文件由脚本生成，避免向仓库提交二进制资源。
+      - name: Generate assets and Xcode project
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install --quiet pillow
+          python Tools/generate_assets.py
+          python Tools/generate_project.py
+
+      - name: Clean build directory
+        run: rm -rf build && mkdir -p build
+
+      - name: Archive app
+        run: |
+          xcodebuild \
+            -project LocalMusicPlayer.xcodeproj \
+            -scheme LocalMusicPlayer \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/LocalMusicPlayer.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            ENTITLEMENTS_ALLOWED=NO \
+            clean archive
+
+      - name: Verify app bundle
+        run: |
+          APP="build/LocalMusicPlayer.xcarchive/Products/Applications/LocalMusicPlayer.app"
+          if [ ! -d "$APP" ]; then
+            echo "Missing app bundle: $APP" >&2
+            exit 1
+          fi
+          echo "App bundle found: $APP"
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/LocalMusicPlayer.xcarchive/Products/Applications/LocalMusicPlayer.app build/Payload/LocalMusicPlayer.app
+          cd build
+          rm -f LocalMusicPlayer.ipa
+          zip -qry LocalMusicPlayer.ipa Payload
+          ls -lh LocalMusicPlayer.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalMusicPlayer-IPA
+          path: build/LocalMusicPlayer.ipa
+          retention-days: 30
+          if-no-files-found: error
+
+      # 把 IPA 提交到独立分支，便于直接下载为本地文件。
+      - name: Publish IPA to ipa-output branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan ipa-output
+          git rm -rf . >/dev/null 2>&1 || true
+          cp build/LocalMusicPlayer.ipa ./LocalMusicPlayer.ipa
+          git add -f LocalMusicPlayer.ipa
+          git commit -m "Automated IPA build" || true
+          git push --force origin ipa-output
