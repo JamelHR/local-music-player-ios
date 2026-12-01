@@ -18,7 +18,7 @@ struct ContentView: View {
                 MiniPlayer { showNowPlaying = true }
             }
         }
-        .sheet(isPresented: $showNowPlaying) {
+        .fullScreenCover(isPresented: $showNowPlaying) {
             NowPlayingView()
         }
         .sheet(isPresented: $showImport) {
