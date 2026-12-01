@@ -5,6 +5,7 @@ struct SongsView: View {
     @EnvironmentObject var library: MusicLibrary
     @EnvironmentObject var player: PlayerManager
     @State private var query = ""
+    @State private var songToDelete: Song?
 
     private var baseSongs: [Song] {
         switch category {
@@ -31,13 +32,31 @@ struct SongsView: View {
         filtered.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
+    /// 播放列表/专辑/合辑/艺人按歌手分组；歌曲按标题首字母分组。
+    private var groupByArtist: Bool {
+        switch category {
+        case .artists, .albums, .playlists, .compilations: return true
+        case .songs, .downloaded: return false
+        }
+    }
+
     private func sectionKey(_ song: Song) -> String {
+        if groupByArtist {
+            let name = song.artist.trimmingCharacters(in: .whitespaces)
+            return name.isEmpty ? "未知艺人" : name
+        }
         let c = song.title.prefix(1).uppercased()
         let first = c.unicodeScalars.first?.value ?? 0
         return c.count == 1 && first >= 65 && first <= 90 ? c : "#"
     }
 
     private var grouped: [(key: String, songs: [Song])] {
+        if groupByArtist {
+            let keys = Array(Set(sorted.map(sectionKey))).sorted {
+                $0.localizedStandardCompare($1) == .orderedAscending
+            }
+            return keys.map { key in (key, sorted.filter { sectionKey($0) == key }) }
+        }
         let keys = Array(Set(sorted.map(sectionKey))).sorted {
             if $0 == "#" { return false }
             if $1 == "#" { return true }
@@ -106,23 +125,25 @@ struct SongsView: View {
                             .padding(.bottom, 12)
                         }
 
-                        VStack(spacing: 0) {
-                            ForEach(["#", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
-                                     "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"], id: \.self) { letter in
-                                Button {
-                                    if grouped.contains(where: { $0.key == letter }) {
-                                        withAnimation { proxy.scrollTo("section-\(letter)", anchor: .top) }
+                        if !groupByArtist {
+                            VStack(spacing: 0) {
+                                ForEach(["#", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+                                         "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"], id: \.self) { letter in
+                                    Button {
+                                        if grouped.contains(where: { $0.key == letter }) {
+                                            withAnimation { proxy.scrollTo("section-\(letter)", anchor: .top) }
+                                        }
+                                    } label: {
+                                        Text(letter)
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.red)
+                                            .frame(width: 16, height: 15)
                                     }
-                                } label: {
-                                    Text(letter)
-                                        .font(.system(size: 9, weight: .bold))
-                                        .foregroundStyle(.red)
-                                        .frame(width: 16, height: 15)
+                                    .buttonStyle(.plain)
                                 }
-                                .buttonStyle(.plain)
                             }
+                            .padding(.trailing, 2)
                         }
-                        .padding(.trailing, 2)
                     }
                 }
             }
@@ -130,6 +151,18 @@ struct SongsView: View {
         .navigationTitle(category.title)
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $query, prompt: "在歌曲中查找")
+        .alert("删除歌曲", isPresented: Binding(
+            get: { songToDelete != nil },
+            set: { if !$0 { songToDelete = nil } }
+        )) {
+            Button("取消", role: .cancel) { songToDelete = nil }
+            Button("删除", role: .destructive) {
+                if let song = songToDelete { library.delete(song) }
+                songToDelete = nil
+            }
+        } message: {
+            Text("确定要从资料库中删除「\(songToDelete?.title ?? "")」吗？此操作会删除本地音乐文件，无法恢复。")
+        }
     }
 
     @ViewBuilder
@@ -157,6 +190,12 @@ struct SongsView: View {
                 }
                 Button { library.toggleFavorite(song) } label: {
                     Label(library.isFavorite(song) ? "取消收藏" : "收藏", systemImage: library.isFavorite(song) ? "star.slash" : "star")
+                }
+                Divider()
+                Button(role: .destructive) {
+                    songToDelete = song
+                } label: {
+                    Label("删除", systemImage: "trash")
                 }
             } label: {
                 Image(systemName: "ellipsis")
