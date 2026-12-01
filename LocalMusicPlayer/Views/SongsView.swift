@@ -106,14 +106,20 @@ struct SongsView: View {
                         ScrollView(.vertical, showsIndicators: false) {
                             LazyVStack(spacing: 0) {
                                 ForEach(grouped, id: \.key) { group in
-                                    HStack {
+                                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                                         Text(group.key)
-                                            .font(.footnote.weight(.bold))
-                                            .foregroundStyle(.red)
+                                            .font(groupByArtist ? .title3.bold() : .footnote.weight(.bold))
+                                            .foregroundStyle(groupByArtist ? Color.primary : Color.red)
+                                        if groupByArtist {
+                                            Text("\(group.songs.count) 首")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
                                         Spacer()
                                     }
                                     .padding(.horizontal, 22)
-                                    .padding(.vertical, 4)
+                                    .padding(.top, groupByArtist ? 14 : 4)
+                                    .padding(.bottom, 4)
                                     .id("section-\(group.key)")
 
                                     ForEach(group.songs) { song in
