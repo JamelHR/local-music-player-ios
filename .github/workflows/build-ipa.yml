@@ -78,9 +78,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout --orphan ipa-output
+          git fetch --no-tags origin ipa-output || true
+          git checkout --detach
           git rm -rf . >/dev/null 2>&1 || true
           cp build/LocalMusicPlayer.ipa ./LocalMusicPlayer.ipa
           git add -f LocalMusicPlayer.ipa
           git commit -m "Automated IPA build" || true
-          git push --force origin ipa-output
+          git push --force origin HEAD:ipa-output
