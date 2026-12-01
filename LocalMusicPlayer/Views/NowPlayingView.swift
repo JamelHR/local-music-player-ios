@@ -8,7 +8,7 @@ struct NowPlayingView: View {
     @State private var showQueue = false
     @State private var lyricsMode = true
 
-    // 参考图的暖色控制区配色
+    // 控制区暖色配色
     private let trackColor = Color(red: 0.53, green: 0.33, blue: 0.26)
     private let fillColor = Color(red: 0.92, green: 0.66, blue: 0.52)
     private let warmText = Color(red: 0.86, green: 0.65, blue: 0.55)
@@ -35,23 +35,24 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
-        ZStack {
-            backgroundLayer
-            Color.black.opacity(0.12).ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack {
+                backgroundLayer
+                Color.black.opacity(0.10)
 
-            VStack(spacing: 0) {
-                header
+                VStack(spacing: 0) {
+                    header
+                        .frame(height: 58)
+                        .padding(.horizontal, 22)
 
-                if lyricsMode {
-                    lyricsArea
-                } else {
-                    artworkArea
+                    contentArea(in: geo.size)
+
+                    controlsArea
+                        .frame(height: 224)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 10)
                 }
-
-                controlsArea
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 18)
         }
         .ignoresSafeArea()
         .sheet(isPresented: $showQueue) {
@@ -97,13 +98,14 @@ struct NowPlayingView: View {
                     .foregroundStyle(.white)
                     .frame(width: 32, height: 32)
             }
-            ArtworkView(data: song?.artworkData, size: 50, cornerRadius: 6)
+            ArtworkView(data: song?.artworkData, size: 46, cornerRadius: 6)
             VStack(alignment: .leading, spacing: 2) {
                 Text(song?.title ?? "未播放")
                     .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                 Text(song?.artist ?? "")
-                    .font(.subheadline)
+                    .font(.caption)
                     .foregroundStyle(.white.opacity(0.72))
                     .lineLimit(1)
             }
@@ -138,37 +140,51 @@ struct NowPlayingView: View {
                 }
             }
         }
-        .padding(.top, 14)
     }
 
-    // MARK: - 歌词 / 封面
+    // MARK: - 歌词 / 封面（明确尺寸，避免无限拉伸）
+
+    private func contentArea(in size: CGSize) -> some View {
+        ZStack {
+            if lyricsMode {
+                lyricsArea
+            } else {
+                artworkArea(side: min(size.width - 88, size.height * 0.46))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
     private var lyricsArea: some View {
         Group {
             if lyricLines.isEmpty {
-                artworkArea
+                VStack(spacing: 18) {
+                    artworkArea(side: 180)
+                    Text("暂无歌词")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.55))
+                }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical, showsIndicators: false) {
-                        LazyVStack(spacing: 26) {
+                        LazyVStack(spacing: 22) {
                             ForEach(lyricLines.indices, id: \.self) { index in
                                 Text(lyricLines[index].text)
-                                    .font(.system(size: index == activeLine ? 32 : 25,
+                                    .font(.system(size: index == activeLine ? 28 : 21,
                                                   weight: index == activeLine ? .bold : .semibold))
-                                    .foregroundStyle(.white.opacity(index == activeLine ? 1 : 0.30))
-                                    .blur(radius: index == activeLine ? 0 : 0.7)
-                                    .multilineTextAlignment(.leading)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .foregroundStyle(.white.opacity(index == activeLine ? 1 : 0.38))
+                                    .blur(radius: index == activeLine ? 0 : 0.6)
+                                    .multilineTextAlignment(.center)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                                    .padding(.horizontal, 28)
                                     .id(index)
-                                    .animation(.easeInOut(duration: 0.35), value: activeLine)
                             }
                         }
-                        .padding(.top, 160)
-                        .padding(.bottom, 190)
+                        .padding(.vertical, 160)
                     }
                     .mask(
                         LinearGradient(
-                            colors: [Color.clear, Color.white.opacity(0.5), Color.white, Color.white, Color.clear],
+                            colors: [Color.clear, Color.white.opacity(0.45), Color.white, Color.white, Color.clear],
                             startPoint: .top, endPoint: .bottom
                         )
                     )
@@ -181,67 +197,69 @@ struct NowPlayingView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var artworkArea: some View {
+    /// 封面使用固定边长，绝不使用 maxWidth/maxHeight = infinity 包裹可缩放图片
+    private func artworkArea(side: CGFloat) -> some View {
         Group {
             if let image = backgroundImage {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.vertical, 8)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .shadow(radius: 20)
+                    .frame(width: side, height: side)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .shadow(radius: 18)
             } else {
-                ArtworkView(data: nil, size: 280, cornerRadius: 12)
+                ArtworkView(data: nil, size: side, cornerRadius: 14)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: - 控制区
+    // MARK: - 控制区（固定高度 + Spacer 分配，避免元素错位）
 
     private var controlsArea: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 0) {
             progressBar
+                .frame(height: 6)
 
             HStack {
                 Text(formatTime(player.progress))
                 Spacer()
                 Text("-" + formatTime(max(0, player.duration - player.progress)))
             }
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: 12, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(warmText)
+            .padding(.top, 7)
 
-            HStack(alignment: .center, spacing: 46) {
+            Spacer(minLength: 10)
+
+            HStack(alignment: .center, spacing: 44) {
                 Button { player.previous() } label: {
-                    Image(systemName: "backward.fill").font(.system(size: 29))
+                    Image(systemName: "backward.fill").font(.system(size: 27))
                 }
                 Button { player.toggle() } label: {
                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 42))
-                        .frame(width: 68)
+                        .font(.system(size: 40))
+                        .frame(width: 64)
                 }
                 Button { player.next() } label: {
-                    Image(systemName: "forward.fill").font(.system(size: 29))
+                    Image(systemName: "forward.fill").font(.system(size: 27))
                 }
             }
             .foregroundStyle(.white)
             .buttonStyle(.plain)
-            .padding(.top, 4)
 
-            HStack(spacing: 10) {
-                Image(systemName: "speaker.fill")
-                    .font(.system(size: 12))
-                volumeBar
-                Image(systemName: "speaker.wave.3.fill")
-                    .font(.system(size: 13))
+            Spacer(minLength: 10)
+
+            HStack(spacing: 9) {
+                Image(systemName: "speaker.fill").font(.system(size: 11))
+                volumeBar.frame(height: 4)
+                Image(systemName: "speaker.wave.3.fill").font(.system(size: 12))
             }
             .foregroundStyle(warmText)
-            .padding(.top, 6)
+
+            Spacer(minLength: 10)
 
             HStack(alignment: .center) {
                 Button { lyricsMode.toggle() } label: {
@@ -257,11 +275,10 @@ struct NowPlayingView: View {
                 }
             }
             .buttonStyle(.plain)
-            .padding(.top, 8)
         }
     }
 
-    // MARK: - 底部一体化实心图标（颜色即图标本体，无独立底板）
+    // MARK: - 底部一体化实心图标（颜色即图标本体）
 
     private var lyricsGlyph: some View {
         ZStack(alignment: .bottomLeading) {
@@ -325,7 +342,8 @@ struct NowPlayingView: View {
         }
     }
 
-    /// 无滑块圆点的进度条：棕灰轨道 + 蜜桃色填充，拖动即可跳转。
+    // MARK: - 进度条与音量条
+
     private var progressBar: some View {
         GeometryReader { geo in
             let width = geo.size.width
@@ -343,7 +361,6 @@ struct NowPlayingView: View {
                     }
             )
         }
-        .frame(height: 8)
     }
 
     private var volumeBar: some View {
@@ -362,6 +379,5 @@ struct NowPlayingView: View {
                     }
             )
         }
-        .frame(height: 5)
     }
 }
