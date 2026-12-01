@@ -11,7 +11,7 @@ struct QueueView: View {
                     Button { player.setShuffle(!player.shuffle) } label: {
                         Image(systemName: "shuffle")
                             .font(.title3)
-                            .foregroundStyle(player.shuffle ? .red : .secondary)
+                            .foregroundStyle(player.shuffle ? Color.red : Color.secondary)
                             .frame(width: 38, height: 34)
                             .background(Color(.systemGray5))
                             .clipShape(RoundedRectangle(cornerRadius: 9))
@@ -76,7 +76,7 @@ struct QueueView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(song.title)
                     .font(.subheadline.weight(highlighted ? .bold : .regular))
-                    .foregroundStyle(highlighted ? .red : .primary)
+                    .foregroundStyle(highlighted ? Color.red : Color.primary)
                     .lineLimit(1)
                 Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
