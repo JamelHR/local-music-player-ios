@@ -18,8 +18,8 @@ struct NowPlayingView: View {
 
     private var backgroundImage: UIImage? {
         if let data = song?.artworkData, let image = UIImage(data: data) { return image }
-        if let url = Bundle.main.url(forResource: "cover1", ofType: "png") ??
-                     Bundle.main.url(forResource: "cover1", ofType: "png", subdirectory: "DemoMusic"),
+        if let url = Bundle.main.url(forResource: "cover1", withExtension: "png") ??
+                     Bundle.main.url(forResource: "cover1", withExtension: "png", subdirectory: "DemoMusic"),
            let image = UIImage(contentsOfFile: url.path) {
             return image
         }
