@@ -35,32 +35,30 @@ struct NowPlayingView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                backgroundLayer
-                Color.black.opacity(0.10)
+        // 注意：body 不加 ignoresSafeArea，内容会自动避开状态栏（含灵动岛）
+        ZStack {
+            backgroundLayer
+            Color.black.opacity(0.10)
 
-                VStack(spacing: 0) {
-                    header
-                        .frame(height: 58)
-                        .padding(.horizontal, 22)
+            VStack(spacing: 0) {
+                header
+                    .padding(.horizontal, 22)
+                    .padding(.top, 6)
 
-                    contentArea(in: geo.size)
+                contentArea
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    controlsArea
-                        .frame(height: 224)
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 10)
-                }
+                controlsArea
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 8)
             }
         }
-        .ignoresSafeArea()
         .sheet(isPresented: $showQueue) {
             QueueView()
         }
     }
 
-    // MARK: - 背景
+    // MARK: - 背景（单独忽略安全区铺满屏幕）
 
     private var backgroundLayer: some View {
         ZStack {
@@ -142,24 +140,23 @@ struct NowPlayingView: View {
         }
     }
 
-    // MARK: - 歌词 / 封面（明确尺寸，避免无限拉伸）
+    // MARK: - 歌词 / 封面
 
-    private func contentArea(in size: CGSize) -> some View {
+    private var contentArea: some View {
         ZStack {
             if lyricsMode {
                 lyricsArea
             } else {
-                artworkArea(side: min(size.width - 88, size.height * 0.46))
+                artworkArea
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var lyricsArea: some View {
         Group {
             if lyricLines.isEmpty {
                 VStack(spacing: 18) {
-                    artworkArea(side: 180)
+                    artworkArea
                     Text("暂无歌词")
                         .font(.footnote)
                         .foregroundStyle(.white.opacity(0.55))
@@ -199,26 +196,28 @@ struct NowPlayingView: View {
         }
     }
 
-    /// 封面使用固定边长，绝不使用 maxWidth/maxHeight = infinity 包裹可缩放图片
-    private func artworkArea(side: CGFloat) -> some View {
+    /// 封面按正方形自适应居中，最大宽度 300，绝不被拉伸到屏幕外
+    private var artworkArea: some View {
         Group {
             if let image = backgroundImage {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: side, height: side)
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: 300)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     .shadow(radius: 18)
             } else {
-                ArtworkView(data: nil, size: side, cornerRadius: 14)
+                ArtworkView(data: nil, size: 240, cornerRadius: 14)
             }
         }
+        .padding(.horizontal, 28)
     }
 
-    // MARK: - 控制区（固定高度 + Spacer 分配，避免元素错位）
+    // MARK: - 控制区
 
     private var controlsArea: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 12) {
             progressBar
                 .frame(height: 6)
 
@@ -230,9 +229,6 @@ struct NowPlayingView: View {
             .font(.system(size: 12, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(warmText)
-            .padding(.top, 7)
-
-            Spacer(minLength: 10)
 
             HStack(alignment: .center, spacing: 44) {
                 Button { player.previous() } label: {
@@ -250,16 +246,12 @@ struct NowPlayingView: View {
             .foregroundStyle(.white)
             .buttonStyle(.plain)
 
-            Spacer(minLength: 10)
-
             HStack(spacing: 9) {
                 Image(systemName: "speaker.fill").font(.system(size: 11))
                 volumeBar.frame(height: 4)
                 Image(systemName: "speaker.wave.3.fill").font(.system(size: 12))
             }
             .foregroundStyle(warmText)
-
-            Spacer(minLength: 10)
 
             HStack(alignment: .center) {
                 Button { lyricsMode.toggle() } label: {
@@ -361,6 +353,7 @@ struct NowPlayingView: View {
                     }
             )
         }
+        .frame(height: 6)
     }
 
     private var volumeBar: some View {
@@ -379,5 +372,6 @@ struct NowPlayingView: View {
                     }
             )
         }
+        .frame(height: 4)
     }
 }
