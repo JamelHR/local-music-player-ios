@@ -82,7 +82,12 @@ struct Song: Identifiable, Hashable {
         }
 
         // 文件名兜底：兼容「毛不易 - 一程山路」「毛不易-一程山路」等命名。
-        if artist == "未知艺人" || artist.trimmingCharacters(in: .whitespaces).isEmpty {
+        let normalizedArtist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        let artistIsUnknown = normalizedArtist.isEmpty ||
+            normalizedArtist == "未知艺人" ||
+            normalizedArtist.lowercased() == "unknown" ||
+            normalizedArtist.lowercased() == "unknown artist"
+        if artistIsUnknown {
             let parts = stem.components(separatedBy: " - ")
             if parts.count >= 2 {
                 let name = parts[0].trimmingCharacters(in: .whitespaces)
